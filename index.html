@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Krishi Mitra 3.0</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #edf5ef;
+}
+
+header {
+    background: #075b35;
+    color: white;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header button {
+    padding: 11px 18px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.container {
+    display: flex;
+    min-height: 90vh;
+}
+
+.sidebar {
+    width: 245px;
+    background: #064b2c;
+    padding: 18px;
+    color: white;
+}
+
+.sidebar button {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    margin: 10px 0;
+    border: none;
+    border-radius: 8px;
+    background: #117044;
+    color: white;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sidebar button:hover {
+    background: #22945d;
+}
+
+.main {
+    flex: 1;
+    padding: 25px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px #0001;
+}
+
+h2 {
+    color: #075b35;
+}
+
+.action {
+    background: #087a42;
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin: 7px 3px;
+}
+
+.action:hover {
+    background: #04582e;
+}
+
+input, select {
+    padding: 12px;
+    width: 100%;
+    max-width: 400px;
+    display: block;
+    margin: 12px 0;
+    border: 1px solid #aaa;
+    border-radius: 6px;
+}
+
+#leafPreview {
+    max-width: 300px;
+    max-height: 300px;
+    display: block;
+    margin: 15px 0;
+    border-radius: 10px;
+}
+
+.result {
+    background: #e7f5e9;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 8px;
+    line-height: 1.7;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+}
+
+.tile {
+    background: #e7f5e9;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+@media(max-width:650px) {
+    .container {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+<div>
+<h1>🌱 AI KRISHI MITRA 3.0</h1>
+<p id="subtitle">Your Smart Digital Farming Assistant</p>
+</div>
+
+<button onclick="toggleLanguage()" id="languageButton">
+🇮🇳 हिंदी
+</button>
+
+</header>
+
+<div class="container">
+
+<div class="sidebar" id="sidebar"></div>
+
+<main class="main" id="main"></main>
+
+</div>
+
+<script>
+
+// MODEL CONFIGURATION
+
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/HrmKCGCTL/";
+
+let model = null;
+let currentPage = "dashboard";
+let language = "en";
+let selectedImage = null;
+
+
+// TRANSLATIONS
+
+const translations = {
+
+en: {
+dashboard: "🏠 Dashboard",
+plant: "🌿 Plant Doctor",
+crop: "🌾 Crop Advisor",
+irrigation: "💧 Smart Irrigation",
+weather: "🌦️ Weather",
+assistant: "🤖 AI Assistant",
+welcome: "Welcome to AI Krishi Mitra!",
+intro: "Your smart farming control centre.",
+features: "Our Features",
+plantTitle: "AI Plant Doctor",
+upload: "Upload a plant leaf image",
+preview: "Preview Image",
+analyse: "Analyse Plant",
+cropTitle: "Crop Advisor",
+soil: "Select Soil Type",
+temperature: "Temperature (°C)",
+recommend: "Get Crop Recommendation",
+irrigationTitle: "Smart Irrigation",
+moisture: "Soil Moisture (%)",
+check: "Check Irrigation",
+weatherTitle: "Live Weather",
+weatherButton: "Get My Weather",
+assistantTitle: "AI Farming Assistant",
+question: "Ask a farming question",
+ask: "Ask Assistant",
+loading: "Loading..."
+},
+
+hi: {
+dashboard: "🏠 डैशबोर्ड",
+plant: "🌿 पौधों के डॉक्टर",
+crop: "🌾 फसल सलाहकार",
+irrigation: "💧 स्मार्ट सिंचाई",
+weather: "🌦️ मौसम",
+assistant: "🤖 एआई सहायक",
+welcome: "एआई कृषि मित्र में आपका स्वागत है!",
+intro: "आपका स्मार्ट कृषि नियंत्रण केंद्र।",
+features: "हमारी सुविधाएँ",
+plantTitle: "एआई पौधों के डॉक्टर",
+upload: "पौधे की पत्ती की फोटो अपलोड करें",
+preview: "फोटो देखें",
+analyse: "पौधे की जाँच करें",
+cropTitle: "फसल सलाहकार",
+soil: "मिट्टी का प्रकार चुनें",
+temperature: "तापमान (°C)",
+recommend: "फसल की सलाह लें",
+irrigationTitle: "स्मार्ट सिंचाई",
+moisture: "मिट्टी की नमी (%)",
+check: "सिंचाई की जाँच करें",
+weatherTitle: "लाइव मौसम",
+weatherButton: "मेरा मौसम देखें",
+assistantTitle: "एआई कृषि सहायक",
+question: "खेती से संबंधित प्रश्न पूछें",
+ask: "सहायक से पूछें",
+loading: "लोड हो रहा है..."
+}
+
+};
+
+function t(key) {
+    return translations[language][key];
+}
+
+
+// LANGUAGE SWITCH
+
+function toggleLanguage() {
+
+    language = language === "en" ? "hi" : "en";
+
+    document.getElementById("languageButton").innerText =
+        language === "en" ? "🇮🇳 हिंदी" : "🇬🇧 English";
+
+    document.getElementById("subtitle").innerText =
+        language === "en"
+        ? "Your Smart Digital Farming Assistant"
+        : "आपका स्मार्ट डिजिटल कृषि सहायक";
+
+    showPage(currentPage);
+}
+
+
+// NAVIGATION
+
+function showPage(page) {
+
+    currentPage = page;
+
+    const nav = document.getElementById("sidebar");
+
+    nav.innerHTML = `
+    <button onclick="showPage('dashboard')">${t("dashboard")}</button>
+    <button onclick="showPage('plant')">${t("plant")}</button>
+    <button onclick="showPage('crop')">${t("crop")}</button>
+    <button onclick="showPage('irrigation')">${t("irrigation")}</button>
+    <button onclick="showPage('weather')">${t("weather")}</button>
+    <button onclick="showPage('assistant')">${t("assistant")}</button>
+    `;
+
+    const main = document.getElementById("main");
+
+    if(page === "dashboard") {
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("welcome")} 🌱</h2>
+            <p>${t("intro")}</p>
+        </div>
+
+        <div class="card">
+            <h2>${t("features")}</h2>
+
+            <div class="grid">
+                <div class="tile">🌿 ${t("plant")}</div>
+                <div class="tile">🌾 ${t("crop")}</div>
+                <div class="tile">💧 ${t("irrigation")}</div>
+                <div class="tile">🌦️ ${t("weather")}</div>
+                <div class="tile">🤖 ${t("assistant")}</div>
+            </div>
+        </div>
+        `;
+    }
+
+    else if(page === "plant") {
+
+        selectedImage = null;
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("plantTitle")} 🌿</h2>
+
+            <p>${t("upload")}</p>
+
+            <input type="file" id="leafInput" accept="image/*">
+
+            <img id="leafPreview" style="display:none">
+
+            <button class="action" onclick="previewLeaf()">
+                ${t("preview")}
+            </button>
+
+            <button class="action" onclick="analyzeLeaf()">
+                🔬 ${t("analyse")}
+            </button>
+
+            <div class="result" id="result">
+                Ready for analysis.
+            </div>
+        </div>
+        `;
+    }
+
+    else if(page === "crop") {
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("cropTitle")} 🌾</h2>
+
+            <label>${t("soil")}</label>
+
+            <select id="soil">
+                <option value="loamy">Loamy</option>
+                <option value="clay">Clay</option>
+                <option value="sandy">Sandy</option>
+                <option value="black">Black Soil</option>
+            </select>
+
+            <label>${t("temperature")}</label>
+
+            <input type="number" id="temperature" placeholder="28">
+
+            <button class="action" onclick="recommendCrop()">
+                ${t("recommend")}
+            </button>
+
+            <div class="result" id="cropResult"></div>
+        </div>
+        `;
+    }
+
+    else if(page === "irrigation") {
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("irrigationTitle")} 💧</h2>
+
+            <label>${t("moisture")}</label>
+
+            <input type="number" id="moisture"
+            min="0" max="100" placeholder="30">
+
+            <button class="action" onclick="checkWater()">
+                ${t("check")}
+            </button>
+
+            <div class="result" id="waterResult"></div>
+        </div>
+        `;
+    }
+
+    else if(page === "weather") {
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("weatherTitle")} 🌦️</h2>
+
+            <button class="action" onclick="getWeather()">
+                ${t("weatherButton")}
+            </button>
+
+            <div class="result" id="weatherResult"></div>
+        </div>
+        `;
+    }
+
+    else if(page === "assistant") {
+
+        main.innerHTML = `
+        <div class="card">
+            <h2>${t("assistantTitle")} 🤖</h2>
+
+            <input id="question"
+            placeholder="${t("question")}">
+
+            <button class="action" onclick="askAssistant()">
+                ${t("ask")}
+            </button>
+
+            <div class="result" id="answer"></div>
+        </div>
+        `;
+    }
+}
+
+
+// PLANT DOCTOR
+
+function previewLeaf() {
+
+    const input = document.getElementById("leafInput");
+
+    if(!input.files.length) {
+        alert("Please select an image.");
+        return;
+    }
+
+    selectedImage = input.files[0];
+
+    const img = document.getElementById("leafPreview");
+
+    img.src = URL.createObjectURL(selectedImage);
+    img.style.display = "block";
+}
+
+
+async function analyzeLeaf() {
+
+    const result = document.getElementById("result");
+
+    if(!selectedImage) {
+        result.innerText = "Please upload a leaf image.";
+        return;
+    }
+
+    result.innerText = t("loading");
+
+    try {
+
+        if(!model) {
+
+            await tf.ready();
+
+            model = await tmImage.load(
+                MODEL_URL + "model.json",
+                MODEL_URL + "metadata.json"
+            );
+        }
+
+        const predictions = await model.predict(
+            document.getElementById("leafPreview")
+        );
+
+        predictions.sort((a,b) =>
+            b.probability - a.probability
+        );
+
+        const best = predictions[0];
+
+        result.innerHTML = `
+            <h3>🌿 Analysis Complete!</h3>
+            <p><b>Prediction:</b> ${best.className}</p>
+            <p><b>Confidence:</b> ${(best.probability * 100).toFixed(2)}%</p>
+            <p>AI prediction only. Verify uncertain results with an agricultural expert.</p>
+        `;
+
+    } catch(error) {
+
+        console.error(error);
+
+        result.innerText = "Unable to analyse the image. Please check your internet connection.";
+    }
+}
+
+
+// CROP ADVISOR
+
+function recommendCrop() {
+
+    const soil = document.getElementById("soil").value;
+
+    const input = document.getElementById("temperature");
+
+    if(input.value === "") {
+        alert("Enter temperature.");
+        return;
+    }
+
+    const crops = {
+        loamy: "Wheat, Maize and Pulses",
+        clay: "Rice",
+        sandy: "Groundnut and Millets",
+        black: "Cotton and Soybean"
+    };
+
+    document.getElementById("cropResult").innerHTML = `
+        <h3>🌾 Suggested Crops</h3>
+        <p>${crops[soil]}</p>
+        <p>Consider local climate, season and agricultural advice before planting.</p>
+    `;
+}
+
+
+// SMART IRRIGATION
+
+function checkWater() {
+
+    const input = document.getElementById("moisture");
+
+    const moisture = Number(input.value);
+
+    if(input.value === "" || moisture < 0 || moisture > 100) {
+        alert("Enter a value between 0 and 100.");
+        return;
+    }
+
+    let message;
+
+    if(moisture < 30) {
+        message = "Soil moisture is low. Check whether irrigation is needed.";
+    }
+
+    else if(moisture < 60) {
+        message = "Soil moisture is moderate.";
+    }
+
+    else {
+        message = "Soil moisture is high. Check before watering.";
+    }
+
+    document.getElementById("waterResult").innerHTML =
+        `<h3>💧 Irrigation Report</h3><p>${message}</p>`;
+}
+
+
+// LIVE WEATHER
+
+function getWeather() {
+
+    const result = document.getElementById("weatherResult");
+
+    result.innerText = t("loading");
+
+    if(!navigator.geolocation) {
+        result.innerText = "Location is not supported.";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+
+        async position => {
+
+            try {
+
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+
+                const url =
+                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`;
+
+                const response = await fetch(url);
+
+                if(!response.ok) throw new Error("Weather error");
+
+                const data = await response.json();
+
+                const weather = data.current;
+
+                result.innerHTML = `
+                    <h3>🌦️ Current Weather</h3>
+                    <p>🌡️ Temperature: ${weather.temperature_2m} °C</p>
+                    <p>💧 Humidity: ${weather.relative_humidity_2m}%</p>
+                    <p>🌧️ Precipitation: ${weather.precipitation} mm</p>
+                    <p>💨 Wind Speed: ${weather.wind_speed_10m} km/h</p>
+                `;
+
+            } catch(error) {
+
+                console.error(error);
+
+                result.innerText = "Weather service unavailable.";
+            }
+
+        },
+
+        () => {
+            result.innerText = "Please allow location access.";
+        }
+    );
+}
+
+
+// FARMING ASSISTANT
+
+function askAssistant() {
+
+    const q = document.getElementById("question").value.toLowerCase();
+
+    let answer;
+
+    if(q.includes("water") || q.includes("पानी")) {
+
+        answer = language === "en"
+        ? "Check soil moisture and rainfall before irrigation."
+        : "सिंचाई से पहले मिट्टी की नमी और वर्षा की जाँच करें।";
+
+    }
+
+    else if(q.includes("soil") || q.includes("मिट्टी")) {
+
+        answer = language === "en"
+        ? "Soil testing helps identify nutrients and soil conditions."
+        : "मिट्टी की जाँच से पोषक तत्वों की जानकारी मिलती है।";
+
+    }
+
+    else if(q.includes("crop") || q.includes("फसल")) {
+
+        answer = language === "en"
+        ? "Choose crops according to soil, climate and season."
+        : "मिट्टी, जलवायु और मौसम के अनुसार फसल चुनें।";
+
+    }
+
+    else if(q.includes("fertilizer") || q.includes("खाद")) {
+
+        answer = language === "en"
+        ? "Use fertilizers according to soil-test results."
+        : "मिट्टी की जाँच के अनुसार खाद का उपयोग करें।";
+
+    }
+
+    else {
+
+        answer = language === "en"
+        ? "Please consult an agricultural expert for detailed advice."
+        : "विस्तृत सलाह के लिए कृषि विशेषज्ञ से संपर्क करें।";
+    }
+
+    document.getElementById("answer").innerHTML =
+        `<p>${answer}</p>`;
+}
+
+
+// START APPLICATION
+
+showPage("dashboard");
+
+</script>
+
+</body>
+</html>
